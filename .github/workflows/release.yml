@@ -1,9 +1,12 @@
 name: Release
 
 # Fires on every push to main and publishes a new GitHub Release named
-#   "<APP_NAME> v<MAJOR_VERSION>.<run number>"   e.g.  "Password Manager v1.2"
+#   "<APP_NAME> v<MAJOR_VERSION>.<run number>"   e.g.  "Ethereal Vault v1.2"
 # The minor number is github.run_number, which increases by 1 on every run,
 # so each push to main produces a fresh, unique release + tag (no collisions).
+#
+# The release is GATED on the `test` job: if `flutter analyze` or `flutter test`
+# fail, `build-and-release` is skipped and nothing is published.
 
 on:
   push:
@@ -19,7 +22,37 @@ env:
   MAJOR_VERSION: "1"
 
 jobs:
+  # ---- Quality gate: must pass before anything is built or released ----
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze
+
+      - name: Run tests
+        run: flutter test
+
+  # ---- Build + publish; only runs if `test` succeeded ----
   build-and-release:
+    needs: test
     runs-on: ubuntu-latest
     steps:
       - name: Checkout

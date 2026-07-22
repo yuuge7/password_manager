@@ -32,6 +32,7 @@ class _VaultDashboardScreenState extends ConsumerState<VaultDashboardScreen> {
   final _search = TextEditingController();
   String _query = '';
   String _category = 'all';
+  String? _tag;
   SortMode _sort = SortMode.recentlyUsed;
 
   static const _categories = [
@@ -92,7 +93,7 @@ class _VaultDashboardScreenState extends ConsumerState<VaultDashboardScreen> {
     return indexed.map((e) => e.value).toList(growable: false);
   }
 
-  List<VaultEntry> _filtered(List<VaultEntry> all) {
+  List<VaultEntry> _filtered(List<VaultEntry> all, String? tag) {
     var list = all;
     if (_category == 'favorites') {
       list = list.where((e) => e.favorite).toList();
@@ -114,6 +115,9 @@ class _VaultDashboardScreenState extends ConsumerState<VaultDashboardScreen> {
       };
       final accepted = synonyms[_category] ?? <String>[_category];
       list = list.where((e) => accepted.contains(e.category)).toList();
+    }
+    if (tag != null) {
+      list = list.where((e) => e.tags.contains(tag)).toList();
     }
     if (_query.trim().isEmpty) return _sorted(list.toList(), _sort);
     final q = _query.toLowerCase();
@@ -143,7 +147,12 @@ class _VaultDashboardScreenState extends ConsumerState<VaultDashboardScreen> {
     }
 
     final entries = ref.watch(vaultEntriesProvider);
-    final filtered = _filtered(entries);
+    final allTags = <String>{for (final e in entries) ...e.tags}.toList()
+      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    // Ignore a selected tag that no longer exists (e.g. its last entry was
+    // deleted) so the filter can't strand the list in an empty state.
+    final effectiveTag = (_tag != null && allTags.contains(_tag)) ? _tag : null;
+    final filtered = _filtered(entries, effectiveTag);
 
     return Scaffold(
       extendBody: true,
@@ -190,6 +199,9 @@ class _VaultDashboardScreenState extends ConsumerState<VaultDashboardScreen> {
               category: _category,
               onCategory: (c) => setState(() => _category = c),
               categories: _categories,
+              tag: effectiveTag,
+              onTag: (t) => setState(() => _tag = t),
+              allTags: allTags,
               sort: _sort,
               onSort: (m) => setState(() => _sort = m),
               entries: filtered,
@@ -211,6 +223,9 @@ class _VaultHomeBody extends ConsumerWidget {
     required this.category,
     required this.onCategory,
     required this.categories,
+    required this.tag,
+    required this.onTag,
+    required this.allTags,
     required this.sort,
     required this.onSort,
     required this.entries,
@@ -221,6 +236,9 @@ class _VaultHomeBody extends ConsumerWidget {
   final String category;
   final ValueChanged<String> onCategory;
   final List<String> categories;
+  final String? tag;
+  final ValueChanged<String?> onTag;
+  final List<String> allTags;
   final SortMode sort;
   final ValueChanged<SortMode> onSort;
   final List<VaultEntry> entries;
@@ -356,6 +374,38 @@ class _VaultHomeBody extends ConsumerWidget {
             ),
           ),
         ),
+        if (allTags.isNotEmpty)
+          SliverToBoxAdapter(
+            child: SizedBox(
+              height: 52,
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                itemCount: allTags.length,
+                itemBuilder: (context, index) {
+                  final t = allTags[index];
+                  final selected = tag == t;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: FilterChip(
+                      showCheckmark: false,
+                      selected: selected,
+                      avatar: Icon(
+                        Icons.tag_rounded,
+                        size: 18,
+                        color: selected
+                            ? scheme.onSecondaryContainer
+                            : scheme.onSurfaceVariant,
+                      ),
+                      label: Text(t),
+                      // Tapping the active tag again clears the tag filter.
+                      onSelected: (_) => onTag(selected ? null : t),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
         if (entries.isEmpty)
           SliverFillRemaining(
             hasScrollBody: false,

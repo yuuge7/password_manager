@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_open">Deschide seiful</string>
+    <string name="widget_generate">Generează</string>
+    <string name="widget_description">Acces rapid la seiful tău</string>
+</resources>

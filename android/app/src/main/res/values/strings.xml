@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_title">Ethereal Vault</string>
+    <string name="widget_open">Open Vault</string>
+    <string name="widget_generate">Generate</string>
+    <string name="widget_description">Quick access to your vault</string>
+</resources>

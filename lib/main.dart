@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:home_widget/home_widget.dart';
 
 import 'l10n/app_localizations.dart';
 import 'models/vault_entry.dart';
@@ -186,16 +189,34 @@ class _EtherealVaultAppState extends ConsumerState<EtherealVaultApp>
   /// enough time has passed to auto-lock on the next resume.
   DateTime? _backgroundedAt;
 
+  /// Home-screen widget button taps arrive here (both the cold-start launch URI
+  /// and, while running, the live stream).
+  StreamSubscription<Uri?>? _widgetClickSub;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _widgetClickSub = HomeWidget.widgetClicked.listen(_onWidgetLaunch);
+    HomeWidget.initiallyLaunchedFromHomeWidget().then(_onWidgetLaunch);
   }
 
   @override
   void dispose() {
+    _widgetClickSub?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  /// Routes a home-screen widget tap. Only `etherealvault://generate` needs
+  /// special handling — it layers the generator on top once the initial launch
+  /// routing has settled. `etherealvault://open` (and anything else) just uses
+  /// the normal launch flow, which already lands on the unlock screen.
+  Future<void> _onWidgetLaunch(Uri? uri) async {
+    if (uri == null || uri.host != 'generate') return;
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    if (!mounted) return;
+    ref.read(goRouterProvider).push('/generator');
   }
 
   @override
